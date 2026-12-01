@@ -106,7 +106,7 @@ def get_provider(provider: Provider) -> LLMProvider:
     if not os.environ.get(PROVIDER_ENV_KEYS[provider]):
         raise ProviderError(
             f"{PROVIDER_LABELS[provider]} is not configured: "
-            f"add {PROVIDER_ENV_KEYS[provider]} to your .env file."
+            f"add {PROVIDER_ENV_KEYS[provider]} to Streamlit Secrets or your local .env file."
         )
     if provider is Provider.OPENAI:
         from providers.openai_provider import OpenAIProvider
@@ -139,12 +139,27 @@ def _status_code(exc: Exception) -> int | None:
 def _friendly(provider: Provider, model: str, exc: Exception) -> str:
     label = PROVIDER_LABELS[provider]
     status = _status_code(exc)
-    if status in (401, 403):
-        return f"{label}: API key was rejected. Check {PROVIDER_ENV_KEYS[provider]} in .env."
+    if status == 401:
+        key = PROVIDER_ENV_KEYS[provider]
+        return (
+            f"{label}: authentication failed (HTTP 401). Check {key} in "
+            "Streamlit Secrets or your local .env file. If you updated "
+            "Streamlit Secrets, reboot the app and test again."
+        )
+    if status == 403:
+        return (
+            f"{label}: request forbidden (HTTP 403). Check the API key's "
+            f"permissions and the project's access to model '{model}'."
+        )
     if status == 404:
         return f"{label}: model '{model}' was not found. Check the model name in core/config.py."
     if status == 429:
-        return f"{label}: rate limit or quota reached. Wait a moment or check billing."
+        if getattr(exc, "code", None) == "insufficient_quota":
+            return (
+                f"{label}: API quota exhausted (HTTP 429, insufficient_quota). "
+                "Check billing and usage limits for the API key's organization."
+            )
+        return f"{label}: rate limit or quota reached (HTTP 429). Wait a moment or check billing."
     if status and status >= 500:
         return f"{label}: the provider is having problems (HTTP {status}). Try again shortly."
     return f"{label}: {type(exc).__name__}: {exc}"

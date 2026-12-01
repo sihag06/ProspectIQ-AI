@@ -18,12 +18,13 @@ def _load_streamlit_secrets() -> None:
     On Streamlit Community Cloud there is no .env file (it's never pushed to
     GitHub). Keys live in the app's Secrets settings instead. Copy them into
     the environment so every module reads keys the same way, wherever it runs.
-    A key already set by .env wins.
+    Streamlit secrets take precedence. Environment variables and .env
+    remain the fallback for local runs.
     """
     try:
         import streamlit as st
         for key, value in st.secrets.items():
-            if isinstance(value, str) and value and not os.environ.get(key):
+            if isinstance(value, str) and value:
                 os.environ[key] = value
     except Exception:
         pass  # no secrets configured (normal when running locally with .env)
